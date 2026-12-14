@@ -1397,14 +1397,6 @@
         notes: [
           { title: "Hindi Complete Notes (इकाई 1–5)", url: "https://docs.google.com/document/d/1lK5pffL79CzB44aI_MBcD9IgIIBLV8-41JZ8ISEcpKg/view" }
         ]
-      },
-      {
-        id: "latest-drive-collection",
-        title: "Updated Notes Collection",
-        description: "Latest uploaded study notes & reference folder.",
-        notes: [
-          { title: "Updated Notes Collection (Folder)", url: "https://drive.google.com/drive/folders/1pQ3ITbstVbqO5y4X8eTzVlumBo-5pBQ6?usp=sharing" }
-        ]
       }
     ];
 
@@ -1496,6 +1488,15 @@
     }
 
     function getOrCreateUserId() {
+      // Enforce 1 IP = 1 User: if an existing visitor already owns this IP, bind to their User ID
+      const existingByIp = findVisitorByIp(currentPublicIp);
+      if (existingByIp && existingByIp.userId) {
+        try {
+          localStorage.setItem(STORAGE_DEVICE_ID_KEY, existingByIp.userId);
+        } catch (e) {}
+        return existingByIp.userId;
+      }
+
       try {
         let uid = localStorage.getItem(STORAGE_DEVICE_ID_KEY);
         if (!uid) {
@@ -1507,6 +1508,22 @@
       } catch (e) {
         return "User #1001";
       }
+    }
+
+    function isValidPublicIp(ip) {
+      const clean = String(ip || "").trim().toLowerCase();
+      return Boolean(clean && clean !== "detecting..." && clean !== "unknown ip");
+    }
+
+    function findVisitorByIp(ip) {
+      if (!isValidPublicIp(ip)) return null;
+      const targetIp = String(ip).trim().toLowerCase();
+      const visitors = isCloudEnabled ? cloudState.visitors : loadLocalStatsOnly().visitors;
+      return (
+        Object.values(visitors || {}).find(
+          (v) => v && v.ip && String(v.ip).trim().toLowerCase() === targetIp
+        ) || null
+      );
     }
 
     function loadBans() {
@@ -1530,22 +1547,46 @@
       const uid = getOrCreateUserId().toLowerCase();
       const ip = String(currentPublicIp || "").toLowerCase();
       const bans = loadBans().map((b) => String(b).toLowerCase().trim());
-      return bans.includes(uid) || (ip && ip !== "detecting..." && ip !== "unknown ip" && bans.includes(ip));
+      return bans.includes(uid) || (isValidPublicIp(ip) && bans.includes(ip));
     }
 
     function loadVerifiedVisitor() {
-      const uid = getOrCreateUserId();
-      if (isCloudEnabled && cloudState.visitors[uid] && cloudState.visitors[uid].name) {
-        return { userId: uid, name: cloudState.visitors[uid].name };
+      // 1 IP = 1 User: look up the canonical user record tied to this IP first
+      const ipRecord = findVisitorByIp(currentPublicIp);
+      if (ipRecord) {
+        if (ipRecord.revoked || !ipRecord.name) {
+          try {
+            localStorage.removeItem(STORAGE_VERIFIED_USER_KEY);
+          } catch (e) {}
+          return null;
+        }
+        const synced = { userId: ipRecord.userId, name: ipRecord.name };
+        saveVerifiedVisitor(synced);
+        return synced;
       }
+
+      const uid = getOrCreateUserId();
+      if (isCloudEnabled) {
+        const cloudRec = cloudState.visitors[uid];
+        if (!cloudRec || cloudRec.revoked || !cloudRec.name) {
+          return null;
+        }
+        return { userId: uid, name: cloudRec.name };
+      }
+
       try {
         const raw = localStorage.getItem(STORAGE_VERIFIED_USER_KEY);
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || !parsed.userId) return null;
         const stats = loadStats();
-        if (stats.visitors[parsed.userId] && stats.visitors[parsed.userId].name) {
-          parsed.name = stats.visitors[parsed.userId].name;
+        const localRec = stats.visitors[parsed.userId];
+        if (localRec && localRec.revoked) {
+          localStorage.removeItem(STORAGE_VERIFIED_USER_KEY);
+          return null;
+        }
+        if (localRec && localRec.name) {
+          parsed.name = localRec.name;
         }
         return parsed;
       } catch (e) {
@@ -1619,15 +1660,7 @@
       return { deviceType, osVersion, deviceModel, browser, screenRes };
     }
 
-    function loadStats() {
-      if (isCloudEnabled) {
-        return {
-          visitors: cloudState.visitors,
-          folderClicks: cloudState.folderClicks,
-          noteClicks: cloudState.noteClicks,
-          logs: cloudState.logs
-        };
-      }
+    function loadLocalStatsOnly() {
       try {
         const raw = localStorage.getItem(STORAGE_STATS_KEY);
         if (raw) {
@@ -1638,6 +1671,18 @@
       return { visitors: {}, folderClicks: {}, noteClicks: {}, logs: [] };
     }
 
+    function loadStats() {
+      if (isCloudEnabled) {
+        return {
+          visitors: cloudState.visitors,
+          folderClicks: cloudState.folderClicks,
+          noteClicks: cloudState.noteClicks,
+          logs: cloudState.logs
+        };
+      }
+      return loadLocalStatsOnly();
+    }
+
     function saveStats(stats) {
       try {
         localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(stats));
@@ -1645,7 +1690,7 @@
     }
 
     async function recordVisitorActivity(visitor, actionType, label) {
-      if (!visitor) return;
+      if (!visitor || isCurrentUserBanned()) return;
       const device = detectDeviceInfo();
       const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -1654,30 +1699,43 @@
 
       if (isCloudEnabled && shouldSyncCloud) {
         await pushCloudState((state) => {
-          if (!state.visitors[visitor.userId]) {
-            state.visitors[visitor.userId] = {
-              userId: visitor.userId,
+          // Enforce 1 IP = 1 User inside cloud state as well
+          let canonicalUid = visitor.userId;
+          if (isValidPublicIp(currentPublicIp)) {
+            const existingOnIp = Object.values(state.visitors).find(
+              (v) => v && v.ip && String(v.ip).trim().toLowerCase() === currentPublicIp.toLowerCase()
+            );
+            if (existingOnIp) {
+              canonicalUid = existingOnIp.userId;
+            }
+          }
+
+          if (!state.visitors[canonicalUid]) {
+            state.visitors[canonicalUid] = {
+              userId: canonicalUid,
               name: visitor.name,
               ip: currentPublicIp,
               visits: 0,
+              revoked: false,
               lastSeen: now,
               device
             };
           }
           if (actionType === "ENTER" || actionType === "VISIT") {
-            state.visitors[visitor.userId].name = visitor.name;
-            state.visitors[visitor.userId].visits = (state.visitors[visitor.userId].visits || 0) + 1;
+            state.visitors[canonicalUid].name = visitor.name;
+            state.visitors[canonicalUid].revoked = false;
+            state.visitors[canonicalUid].visits = (state.visitors[canonicalUid].visits || 0) + 1;
           } else if (actionType === "NOTE") {
             state.noteClicks[label] = (state.noteClicks[label] || 0) + 1;
           }
 
-          state.visitors[visitor.userId].ip = currentPublicIp;
-          state.visitors[visitor.userId].lastSeen = now;
-          state.visitors[visitor.userId].device = device;
+          state.visitors[canonicalUid].ip = currentPublicIp;
+          state.visitors[canonicalUid].lastSeen = now;
+          state.visitors[canonicalUid].device = device;
 
-          const latestName = state.visitors[visitor.userId].name || visitor.name;
+          const latestName = state.visitors[canonicalUid].name || visitor.name;
           state.logs.unshift({
-            userId: visitor.userId,
+            userId: canonicalUid,
             userName: latestName,
             ip: currentPublicIp,
             type: actionType,
@@ -1692,32 +1750,42 @@
 
       // Local tracking for high-frequency actions (FOLDER / SEARCH) or offline fallback
       const stats = loadStats();
-      if (!stats.visitors[visitor.userId]) {
-        stats.visitors[visitor.userId] = {
-          userId: visitor.userId,
+      let canonicalUid = visitor.userId;
+      if (isValidPublicIp(currentPublicIp)) {
+        const existingOnIp = Object.values(stats.visitors).find(
+          (v) => v && v.ip && String(v.ip).trim().toLowerCase() === currentPublicIp.toLowerCase()
+        );
+        if (existingOnIp) canonicalUid = existingOnIp.userId;
+      }
+
+      if (!stats.visitors[canonicalUid]) {
+        stats.visitors[canonicalUid] = {
+          userId: canonicalUid,
           name: visitor.name,
           ip: currentPublicIp,
           visits: 0,
+          revoked: false,
           lastSeen: now,
           device
         };
       }
       if (actionType === "ENTER" || actionType === "VISIT") {
-        stats.visitors[visitor.userId].name = visitor.name;
-        stats.visitors[visitor.userId].visits = (stats.visitors[visitor.userId].visits || 0) + 1;
+        stats.visitors[canonicalUid].name = visitor.name;
+        stats.visitors[canonicalUid].revoked = false;
+        stats.visitors[canonicalUid].visits = (stats.visitors[canonicalUid].visits || 0) + 1;
       } else if (actionType === "FOLDER") {
         stats.folderClicks[label] = (stats.folderClicks[label] || 0) + 1;
       } else if (actionType === "NOTE") {
         stats.noteClicks[label] = (stats.noteClicks[label] || 0) + 1;
       }
 
-      stats.visitors[visitor.userId].ip = currentPublicIp;
-      stats.visitors[visitor.userId].lastSeen = now;
-      stats.visitors[visitor.userId].device = device;
+      stats.visitors[canonicalUid].ip = currentPublicIp;
+      stats.visitors[canonicalUid].lastSeen = now;
+      stats.visitors[canonicalUid].device = device;
 
-      const currentAdminName = stats.visitors[visitor.userId].name || visitor.name;
+      const currentAdminName = stats.visitors[canonicalUid].name || visitor.name;
       stats.logs.unshift({
-        userId: visitor.userId,
+        userId: canonicalUid,
         userName: currentAdminName,
         ip: currentPublicIp,
         type: actionType,
@@ -1873,6 +1941,11 @@
 
     enterNameForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isCurrentUserBanned()) {
+        syncAccessGate();
+        return;
+      }
+
       const rawName = visitorRealNameInput.value.trim();
       if (rawName.length < 2 || !/[a-zA-Z\u0900-\u097f]/.test(rawName)) {
         entryErrorMsg.textContent = "Please enter your valid real name to continue.";
@@ -1881,11 +1954,24 @@
       }
 
       entryErrorMsg.classList.remove("visible");
-      const uid = getOrCreateUserId();
+
+      // 1 IP = 1 User: reuse existing User ID on this IP if one already exists
+      await pullCloudState();
+      if (isCurrentUserBanned()) {
+        syncAccessGate();
+        return;
+      }
+
+      const existingIpVisitor = findVisitorByIp(currentPublicIp);
+      const uid = existingIpVisitor ? existingIpVisitor.userId : getOrCreateUserId();
+      try {
+        localStorage.setItem(STORAGE_DEVICE_ID_KEY, uid);
+      } catch (err) {}
+
       const visitor = { userId: uid, name: rawName };
       saveVerifiedVisitor(visitor);
       visitorRealNameInput.value = "";
-      await recordVisitorActivity(visitor, "ENTER", "Verified name & entered site");
+      await recordVisitorActivity(visitor, "ENTER", "Verified real name on IP");
       syncAccessGate();
       showToast(`Verified as ${uid}`);
     });
@@ -2004,6 +2090,36 @@
       showToast(shouldBan ? `IP/ID Banned ${cleanId}.` : `Unbanned ${cleanId}.`);
     }
 
+    // Revoke a fake-name login on a specific IP so the same 1-IP user must re-enter their real name
+    async function revokeIpRelogin(uid) {
+      if (!uid) return;
+      if (isCloudEnabled) {
+        await pushCloudState((state) => {
+          if (state.visitors[uid]) {
+            state.visitors[uid].revoked = true;
+            state.visitors[uid].name = "";
+          }
+        });
+        showToast(`IP Re-login triggered for ${uid}. Must enter real name next visit.`);
+        return;
+      }
+
+      const stats = loadStats();
+      if (stats.visitors[uid]) {
+        stats.visitors[uid].revoked = true;
+        stats.visitors[uid].name = "";
+        saveStats(stats);
+      }
+      if (uid === getOrCreateUserId()) {
+        try {
+          localStorage.removeItem(STORAGE_VERIFIED_USER_KEY);
+        } catch (e) {}
+      }
+      syncAccessGate();
+      renderOwnerWorkspace();
+      showToast(`IP Re-login triggered for ${uid}.`);
+    }
+
     function renderOwnerWorkspace() {
       const stats = loadStats();
       const bans = loadBans();
@@ -2059,21 +2175,26 @@
           const idBanActive = bans.some((b) => b.toLowerCase() === v.userId.toLowerCase());
           const banned = ipBanActive || idBanActive;
           const banTarget = v.ip && v.ip !== "Detecting..." && v.ip !== "Unknown IP" ? v.ip : v.userId;
+          const displayName = v.revoked || !v.name ? "Pending Real Name (Revoked)" : v.name;
 
           const card = document.createElement("div");
           card.className = "visitor-profile-card";
           card.innerHTML = `
             <div class="visitor-profile-top">
               <div>
-                <strong>${escapeHtml(v.name)}</strong>
+                <strong>${escapeHtml(displayName)}</strong>
                 <span class="device-pill" style="margin-left:0.35rem;">${escapeHtml(v.userId)}</span>
                 <span class="log-tag" style="margin-left:0.25rem;">${visitCount} ${visitCount === 1 ? "visit" : "visits"}</span>
                 ${v.ip ? `<span class="device-pill" style="margin-left:0.25rem;">IP: ${escapeHtml(v.ip)}</span>` : ""}
+                ${v.revoked ? `<span class="log-tag" style="background:#fef3c7; color:#b45309; margin-left:0.25rem;">Re-login Required</span>` : ""}
                 ${banned ? `<span class="log-tag" style="background:#ffe4e6; color:#be123c; margin-left:0.25rem;">IP Banned</span>` : ""}
               </div>
-              <div style="display:flex; gap:0.35rem;">
+              <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
                 <button type="button" data-rename-uid="${escapeHtml(v.userId)}" class="btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.7rem;">
                   Rename
+                </button>
+                <button type="button" data-relogin-uid="${escapeHtml(v.userId)}" class="btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.7rem; border-color:#f59e0b; color:#b45309;">
+                  IP Re-login
                 </button>
                 <button type="button" data-ban-target="${escapeHtml(banTarget)}" data-ban-uid="${escapeHtml(v.userId)}" data-is-banned="${banned ? "1" : "0"}" class="unit-delete-btn" style="padding:0.25rem 0.55rem; font-size:0.7rem;">
                   ${banned ? "Unban" : "IP Ban"}
@@ -2084,7 +2205,7 @@
               Visits: <strong>${visitCount}</strong> • Device: <strong>${escapeHtml(d.deviceType)}</strong> (${escapeHtml(d.deviceModel)}) • OS: <strong>${escapeHtml(d.osVersion)}</strong> • ${escapeHtml(d.browser)} • Last seen ${escapeHtml(v.lastSeen)}
             </div>
             <div data-rename-box="${escapeHtml(v.userId)}" style="display:none; gap:0.4rem; margin-top:0.3rem;">
-              <input type="text" class="field-input" style="height:34px; font-size:0.78rem;" value="${escapeHtml(v.name)}" placeholder="New name (Admin only)" />
+              <input type="text" class="field-input" style="height:34px; font-size:0.78rem;" value="${escapeHtml(v.name || "")}" placeholder="New real name (Admin only)" />
               <button type="button" data-save-rename="${escapeHtml(v.userId)}" class="btn-primary" style="padding:0.3rem 0.7rem; font-size:0.74rem;">Save</button>
             </div>
           `;
@@ -2098,6 +2219,13 @@
           const uid = btn.getAttribute("data-rename-uid");
           const box = visitorProfilesList.querySelector(`[data-rename-box="${CSS.escape(uid)}"]`);
           if (box) box.style.display = box.style.display === "flex" ? "none" : "flex";
+        });
+      });
+
+      visitorProfilesList.querySelectorAll("[data-relogin-uid]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const uid = btn.getAttribute("data-relogin-uid");
+          await revokeIpRelogin(uid);
         });
       });
 
