@@ -1215,8 +1215,8 @@
             <div class="stat-label">Verified Visitors</div>
           </div>
           <div class="stat-card">
-            <div id="statFolderClicks" class="stat-num">0</div>
-            <div class="stat-label">Folder Opens</div>
+            <div id="statTotalVisits" class="stat-num">0</div>
+            <div class="stat-label">Total Website Visits</div>
           </div>
           <div class="stat-card">
             <div id="statBannedCount" class="stat-num">0</div>
@@ -1649,7 +1649,10 @@
       const device = detectDeviceInfo();
       const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
-      if (isCloudEnabled) {
+      // Only sync essential events (ENTER, VISIT, NOTE) to JSONBin to conserve your 10,000 requests
+      const shouldSyncCloud = actionType === "ENTER" || actionType === "VISIT" || actionType === "NOTE";
+
+      if (isCloudEnabled && shouldSyncCloud) {
         await pushCloudState((state) => {
           if (!state.visitors[visitor.userId]) {
             state.visitors[visitor.userId] = {
@@ -1661,11 +1664,9 @@
               device
             };
           }
-          if (actionType === "ENTER") {
+          if (actionType === "ENTER" || actionType === "VISIT") {
             state.visitors[visitor.userId].name = visitor.name;
             state.visitors[visitor.userId].visits = (state.visitors[visitor.userId].visits || 0) + 1;
-          } else if (actionType === "FOLDER") {
-            state.folderClicks[label] = (state.folderClicks[label] || 0) + 1;
           } else if (actionType === "NOTE") {
             state.noteClicks[label] = (state.noteClicks[label] || 0) + 1;
           }
@@ -1689,7 +1690,7 @@
         return;
       }
 
-      // Local fallback when CLOUD_SYNC_CONFIG is empty
+      // Local tracking for high-frequency actions (FOLDER / SEARCH) or offline fallback
       const stats = loadStats();
       if (!stats.visitors[visitor.userId]) {
         stats.visitors[visitor.userId] = {
@@ -1701,9 +1702,9 @@
           device
         };
       }
-      if (actionType === "ENTER") {
+      if (actionType === "ENTER" || actionType === "VISIT") {
         stats.visitors[visitor.userId].name = visitor.name;
-        stats.visitors[visitor.userId].visits += 1;
+        stats.visitors[visitor.userId].visits = (stats.visitors[visitor.userId].visits || 0) + 1;
       } else if (actionType === "FOLDER") {
         stats.folderClicks[label] = (stats.folderClicks[label] || 0) + 1;
       } else if (actionType === "NOTE") {
@@ -2041,9 +2042,9 @@
 
       // --- Tab 2: Visitors Data, Admin Rename & IP Ban ---
       const visitorEntries = Object.values(stats.visitors);
-      const totalFolderOpens = Object.values(stats.folderClicks).reduce((a, b) => a + b, 0);
+      const totalVisitsCount = visitorEntries.reduce((sum, v) => sum + (Number(v.visits) || 1), 0);
       document.getElementById("statUniqueUsers").textContent = String(visitorEntries.length);
-      document.getElementById("statFolderClicks").textContent = String(totalFolderOpens);
+      document.getElementById("statTotalVisits").textContent = String(totalVisitsCount);
       document.getElementById("statBannedCount").textContent = String(bans.length);
 
       const visitorProfilesList = document.getElementById("visitorProfilesList");
@@ -2053,6 +2054,7 @@
       } else {
         visitorEntries.forEach((v) => {
           const d = v.device || {};
+          const visitCount = Number(v.visits) || 1;
           const ipBanActive = v.ip && v.ip !== "Detecting..." && v.ip !== "Unknown IP" && bans.some((b) => b.toLowerCase() === String(v.ip).toLowerCase());
           const idBanActive = bans.some((b) => b.toLowerCase() === v.userId.toLowerCase());
           const banned = ipBanActive || idBanActive;
@@ -2065,6 +2067,7 @@
               <div>
                 <strong>${escapeHtml(v.name)}</strong>
                 <span class="device-pill" style="margin-left:0.35rem;">${escapeHtml(v.userId)}</span>
+                <span class="log-tag" style="margin-left:0.25rem;">${visitCount} ${visitCount === 1 ? "visit" : "visits"}</span>
                 ${v.ip ? `<span class="device-pill" style="margin-left:0.25rem;">IP: ${escapeHtml(v.ip)}</span>` : ""}
                 ${banned ? `<span class="log-tag" style="background:#ffe4e6; color:#be123c; margin-left:0.25rem;">IP Banned</span>` : ""}
               </div>
@@ -2078,7 +2081,7 @@
               </div>
             </div>
             <div class="visitor-profile-meta">
-              Device: <strong>${escapeHtml(d.deviceType)}</strong> (${escapeHtml(d.deviceModel)}) • OS: <strong>${escapeHtml(d.osVersion)}</strong> • ${escapeHtml(d.browser)} • Screen: ${escapeHtml(d.screenRes)} • Last seen ${escapeHtml(v.lastSeen)}
+              Visits: <strong>${visitCount}</strong> • Device: <strong>${escapeHtml(d.deviceType)}</strong> (${escapeHtml(d.deviceModel)}) • OS: <strong>${escapeHtml(d.osVersion)}</strong> • ${escapeHtml(d.browser)} • Last seen ${escapeHtml(v.lastSeen)}
             </div>
             <div data-rename-box="${escapeHtml(v.userId)}" style="display:none; gap:0.4rem; margin-top:0.3rem;">
               <input type="text" class="field-input" style="height:34px; font-size:0.78rem;" value="${escapeHtml(v.name)}" placeholder="New name (Admin only)" />
@@ -2438,10 +2441,23 @@
     // =========================================================================
     // 7. INITIALIZE
     // =========================================================================
-    fetchPublicIp();
-    startCloudListeners();
-    syncAccessGate();
-    renderView();
+    // 7. INITIALIZE & COUNT EVERY RETURNING USER VISIT
+    // =========================================================================
+    (async function initApp() {
+      await fetchPublicIp();
+      await pullCloudState();
+      syncAccessGate();
+      renderView();
+
+      // Count every returning visit once per browser tab session
+      const existingVisitor = loadVerifiedVisitor();
+      if (existingVisitor && existingVisitor.name && !isCurrentUserBanned() && !sessionStorage.getItem("notes_visit_counted")) {
+        sessionStorage.setItem("notes_visit_counted", "1");
+        recordVisitorActivity(existingVisitor, "VISIT", "Opened website");
+      }
+
+      startCloudListeners();
+    })();
   </script>
 </body>
 </html>
