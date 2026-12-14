@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; connect-src 'self' https://api.ipify.org https://api.jsonbin.io; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none';"
+  />
+  <title>Study Notes Directory</title>
+  <style>
+    /* ==========================================================================
+       Design Tokens & Adaptive Light/Dark Theme
+       ========================================================================== */
+    :root {
+      --bg-page: #f4f6fb;
+      --bg-surface: #ffffff;
+      --bg-surface-subtle: #f8fafc;
+      --bg-badge: #eef2ff;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --text-accent: #4338ca;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: rgba(79, 70, 229, 0.09);
+      --border: #e2e8f0;
+      --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 14px 28px -8px rgba(15, 23, 42, 0.1), 0 4px 10px -4px rgba(15, 23, 42, 0.05);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #090d16;
+      --bg-surface: #111827;
+      --bg-surface-subtle: #182234;
+      --bg-badge: rgba(99, 102, 241, 0.16);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --text-accent: #a5b4fc;
+      --accent: #6366f1;
+      --accent-hover: #818cf8;
+      --accent-soft: rgba(99, 102, 241, 0.16);
+      --border: #1e293b;
+      --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 18px 34px -8px rgba(0, 0, 0, 0.5), 0 6px 14px -4px rgba(0, 0, 0, 0.35);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s var(--ease-smooth), color 0.25s var(--ease-smooth);
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, input, select {
+      font-family: inherit;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.75rem 1.25rem 3rem;
+      flex: 1;
+    }
+
+    @keyframes cardEnter {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes spotEnter {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    /* ==========================================================================
+       Header
+       ========================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      cursor: pointer;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--accent), #7c3aed);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.25);
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      height: 38px;
+      padding: 0 0.8rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .user-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background-color: #10b981;
+      flex-shrink: 0;
+    }
+
+    .owner-nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      height: 38px;
+      padding: 0 0.85rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.22s var(--ease-spring);
+    }
+
+    .owner-nav-btn:hover {
+      border-color: var(--accent);
+      color: var(--text-accent);
+      transform: translateY(-1px);
+    }
+
+    .owner-nav-btn.unlocked {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .theme-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.25s var(--ease-spring), border-color 0.2s var(--ease-smooth), color 0.2s var(--ease-smooth);
+    }
+
+    .theme-btn:hover {
+      border-color: var(--accent);
+      color: var(--text-accent);
+      transform: rotate(12deg) scale(1.04);
+    }
+
+    /* ==========================================================================
+       Login Gate Overlay (User ID & Password)
+       ========================================================================== */
+    .gate-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.15rem;
+      background-color: rgba(9, 13, 22, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      animation: spotEnter 0.25s var(--ease-spring) forwards;
+    }
+
+    .gate-overlay.open {
+      display: flex;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 420px;
+      background-color: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.65rem;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 0.9rem;
+    }
+
+    .gate-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      align-self: flex-start;
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      background-color: var(--bg-badge);
+      color: var(--text-accent);
+      border: 1px solid var(--border);
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .gate-badge.danger {
+      background-color: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+
+    html[data-theme="dark"] .gate-badge.danger {
+      background-color: rgba(225, 29, 72, 0.16);
+      color: #fda4af;
+      border-color: rgba(225, 29, 72, 0.35);
+    }
+
+    .gate-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .gate-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .gate-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.65rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .policy-box {
+      padding: 0.75rem 0.9rem;
+      border-radius: var(--radius-md);
+      background-color: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      font-weight: 600;
+    }
+
+    html[data-theme="dark"] .policy-box {
+      background-color: rgba(225, 29, 72, 0.13);
+      border-color: rgba(225, 29, 72, 0.32);
+      color: #fecdd3;
+    }
+
+    /* ==========================================================================
+       Inputs, Buttons & Modals
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      background-color: rgba(9, 13, 22, 0.7);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      animation: spotEnter 0.22s var(--ease-spring) forwards;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.4rem;
+      box-shadow: var(--shadow-md);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+    }
+
+    .modal-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .modal-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 1rem;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .field-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+    }
+
+    .field-input, .field-select {
+      width: 100%;
+      height: 42px;
+      padding: 0 0.85rem;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border);
+      background-color: var(--bg-surface-subtle);
+      color: var(--text-primary);
+      font-size: 0.85rem;
+      transition: border-color 0.2s var(--ease-smooth);
+    }
+
+    .field-input:focus, .field-select:focus {
+      outline: none;
+      border-color: var(--accent);
+      background-color: var(--bg-surface);
+    }
+
+    .field-error {
+      font-size: 0.76rem;
+      color: #e11d48;
+      font-weight: 600;
+      display: none;
+    }
+
+    .field-error.visible {
+      display: block;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+      margin-top: 1.1rem;
+    }
+
+    .btn-secondary {
+      padding: 0.5rem 0.9rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.18s var(--ease-smooth);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--text-accent);
+    }
+
+    .btn-primary {
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-sm);
+      border: none;
+      background-color: var(--accent);
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.18s var(--ease-smooth), transform 0.18s var(--ease-spring);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    /* ==========================================================================
+       Owner Workspace (3 Tabs: Notes, Visitors Data, Add Users)
+       ========================================================================== */
+    .owner-workspace {
+      display: none;
+      margin-bottom: 1.75rem;
+      background-color: var(--bg-surface);
+      border: 1.5px solid var(--accent);
+      border-radius: var(--radius-lg);
+      padding: 1.3rem;
+      box-shadow: var(--shadow-md);
+      animation: spotEnter 0.3s var(--ease-spring) forwards;
+    }
+
+    .owner-workspace.open {
+      display: block;
+    }
+
+    .owner-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-bottom: 0.95rem;
+      margin-bottom: 1.1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .owner-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .owner-tab {
+      padding: 0.45rem 0.95rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface-subtle);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s var(--ease-smooth);
+    }
+
+    .owner-tab:hover {
+      border-color: var(--accent);
+      color: var(--text-accent);
+    }
+
+    .owner-tab.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .owner-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+
+    .owner-box {
+      background-color: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+
+    .owner-box h3 {
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.65rem;
+      margin-bottom: 1rem;
+    }
+
+    .stat-card {
+      background-color: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 0.85rem;
+    }
+
+    .stat-num {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text-accent);
+    }
+
+    .stat-label {
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .log-list {
+      max-height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+    }
+
+    .log-tag {
+      padding: 0.16rem 0.5rem;
+      border-radius: 5px;
+      background-color: var(--bg-badge);
+      color: var(--text-accent);
+      font-weight: 700;
+      font-size: 0.68rem;
+      flex-shrink: 0;
+    }
+
+    .device-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.16rem 0.5rem;
+      border-radius: 6px;
+      background-color: var(--bg-badge);
+      color: var(--text-accent);
+      font-size: 0.68rem;
+      font-weight: 700;
+    }
+
+    .visitor-profile-card {
+      padding: 0.7rem 0.85rem;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+    }
+
+    .visitor-profile-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .visitor-profile-meta {
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      line-height: 1.45;
+    }
+
+    .unit-delete-btn {
+      padding: 0.38rem 0.65rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface-subtle);
+      color: #e11d48;
+      font-size: 0.73rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .unit-delete-btn:hover {
+      background-color: #ffe4e6;
+    }
+
+    /* ==========================================================================
+       Search & Spotlight Bar
+       ========================================================================== */
+    .search-section {
+      margin-bottom: 1.75rem;
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 1rem;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 50px;
+      padding: 0 3.75rem 0 2.85rem;
+      font-size: 0.95rem;
+      color: var(--text-primary);
+      background-color: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.2s var(--ease-smooth), box-shadow 0.2s var(--ease-smooth);
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+    }
+
+    .search-shortcut {
+      position: absolute;
+      right: 0.95rem;
+      padding: 0.18rem 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      background-color: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      pointer-events: none;
+    }
+
+    .clear-btn {
+      position: absolute;
+      right: 0.85rem;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text-accent);
+      background-color: var(--bg-badge);
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .clear-btn.visible {
+      display: inline-flex;
+    }
+
+    .spotlight {
+      margin-top: 1rem;
+      padding: 1rem;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      animation: spotEnter 0.28s var(--ease-spring) forwards;
+    }
+
+    .spotlight-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-accent);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .spotlight-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 0.65rem;
+    }
+
+    .spot-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.65rem;
+      padding: 0.65rem 0.8rem;
+      background-color: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      transition: transform 0.22s var(--ease-spring), border-color 0.2s var(--ease-smooth), background-color 0.2s var(--ease-smooth);
+    }
+
+    .spot-item:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      background-color: var(--bg-surface);
+    }
+
+    .spot-meta {
+      min-width: 0;
+    }
+
+    .spot-subject {
+      display: block;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--text-accent);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .spot-title {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* ==========================================================================
+       Folder Cards & Units Page
+       ========================================================================== */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.15rem;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+    }
+
+    .count-pill {
+      padding: 0.24rem 0.7rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 999px;
+      background-color: var(--bg-badge);
+      color: var(--text-accent);
+    }
+
+    .folders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 1.1rem;
+    }
+
+    .folder-card {
+      background-color: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      opacity: 0;
+      animation: cardEnter 0.42s var(--ease-spring) forwards;
+      transition: transform 0.26s var(--ease-spring), border-color 0.22s var(--ease-smooth), box-shadow 0.22s var(--ease-smooth);
+    }
+
+    .folder-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--accent);
+      box-shadow: var(--shadow-md);
+    }
+
+    .folder-card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .folder-icon-wrap {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-badge);
+      color: var(--text-accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.26s var(--ease-spring);
+    }
+
+    .folder-card:hover .folder-icon-wrap {
+      transform: scale(1.08) rotate(-3deg);
+    }
+
+    .folder-name {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      margin-bottom: 0.25rem;
+    }
+
+    .folder-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .folder-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-accent);
+    }
+
+    .units-page {
+      animation: cardEnter 0.35s var(--ease-spring) forwards;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.5rem 0.95rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 1.25rem;
+      transition: all 0.2s var(--ease-spring);
+    }
+
+    .back-btn:hover {
+      border-color: var(--accent);
+      color: var(--text-accent);
+      transform: translateX(-3px);
+    }
+
+    .units-card {
+      background-color: var(--bg-surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.4rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .units-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      margin-top: 1.1rem;
+    }
+
+    .unit-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface-subtle);
+      border: 1px solid var(--border);
+      transition: transform 0.2s var(--ease-spring), border-color 0.2s var(--ease-smooth), background-color 0.2s var(--ease-smooth);
+    }
+
+    .unit-row:hover {
+      transform: translateX(4px);
+      border-color: var(--accent);
+      background-color: var(--bg-surface);
+    }
+
+    .unit-info {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .unit-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background-color: var(--bg-badge);
+      color: var(--text-accent);
+      font-size: 0.75rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .unit-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .open-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.48rem 0.95rem;
+      border-radius: var(--radius-sm);
+      background-color: var(--accent);
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 700;
+      flex-shrink: 0;
+      transition: background-color 0.18s var(--ease-smooth), transform 0.18s var(--ease-spring);
+    }
+
+    .open-btn:hover {
+      background-color: var(--accent-hover);
+      transform: scale(1.03);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      background-color: var(--bg-surface);
+      border: 1.5px dashed var(--border);
+      border-radius: var(--radius-lg);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .toast-msg {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      z-index: 100;
+      padding: 0.65rem 1rem;
+      border-radius: var(--radius-md);
+      background-color: var(--text-primary);
+      color: var(--bg-surface);
+      font-size: 0.8rem;
+      font-weight: 700;
+      box-shadow: var(--shadow-md);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: all 0.22s var(--ease-spring);
+    }
+
+    .toast-msg.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 640px) {
+      .stat-row {
+        grid-template-columns: 1fr;
+      }
+      .unit-title {
+        white-space: normal;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Mandatory Enter Name Gate + IP Ban Screen -->
+  <div id="entryGate" class="gate-overlay" role="dialog" aria-modal="true" aria-labelledby="entryGateTitle">
+    <div id="entryFormCard" class="gate-card">
+      <span class="gate-badge danger">Mandatory Policy</span>
+      <h2 id="entryGateTitle" class="gate-title">Enter Your Real Name</h2>
+      <div class="policy-box">
+        Without entering your real name, access to this website is not allowed. Using someone else's name or a fake name will result in an immediate IP &amp; device ban from the server.
+      </div>
+
+      <form id="enterNameForm" style="display:flex; flex-direction:column; gap:0.75rem;">
+        <div class="field-group">
+          <label for="visitorRealNameInput" class="field-label">Your Real Name</label>
+          <input
+            id="visitorRealNameInput"
+            type="text"
+            class="field-input"
+            placeholder="Enter your real full name"
+            autocomplete="off"
+            required
+          />
+        </div>
+
+        <p id="entryErrorMsg" class="field-error"></p>
+
+        <button type="submit" class="btn-primary" style="width:100%; height:44px; font-size:0.86rem;">
+          Continue to Notes
+        </button>
+      </form>
+
+      <div class="gate-footer-row">
+        <span id="gateDeviceIdLabel">Device ID: --</span>
+        <button id="gateOwnerLoginBtn" type="button" class="btn-secondary" style="padding:0.35rem 0.7rem; font-size:0.74rem;">
+          Admin
+        </button>
+      </div>
+    </div>
+
+    <!-- IP Banned Lockout Card -->
+    <div id="bannedCard" class="gate-card" style="display:none; border-color:#e11d48;">
+      <span class="gate-badge danger">IP &amp; Device Banned</span>
+      <h2 class="gate-title" style="color:#e11d48;">Access Blocked by Server</h2>
+      <p class="gate-sub">
+        Your IP / Device ID (<strong id="bannedDeviceIdText">--</strong>) has been banned by the Administrator for policy violation or unauthorized entry.
+      </p>
+      <div class="gate-footer-row">
+        <span>Status: Permanently Restricted</span>
+        <button id="bannedOwnerBtn" type="button" class="btn-secondary" style="padding:0.35rem 0.7rem; font-size:0.74rem;">
+          Admin
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner Password Modal -->
+  <div id="ownerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ownerModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="ownerModalTitle" class="modal-title">Admin Mode Login</h3>
+        <button id="closeOwnerModalBtn" type="button" class="btn-secondary" style="padding:0.25rem 0.55rem;">✕</button>
+      </div>
+      <p class="modal-sub">Enter the owner password to start Admin Mode.</p>
+      <form id="ownerPasswordForm">
+        <input
+          id="ownerPasswordInput"
+          type="password"
+          class="field-input"
+          placeholder="Owner password"
+          autocomplete="off"
+          required
+        />
+        <p id="ownerPasswordError" class="field-error" style="margin-top:0.45rem;">Incorrect password. Access denied.</p>
+        <div class="modal-actions">
+          <button id="cancelOwnerModalBtn" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Start Admin Mode</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div id="brandHomeBtn" class="brand" role="button" tabindex="0" title="Back to Subject Folders">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+        </div>
+        <span class="brand-title">Study Notes</span>
+      </div>
+
+      <div class="topbar-actions">
+        <!-- Shows ONLY User ID on user side (no name shown to user) -->
+        <div id="activeUserChip" class="user-chip" style="display:none;">
+          <span class="user-dot"></span>
+          <span id="activeUserIdLabel">User #0000</span>
+        </div>
+
+        <button id="ownerNavBtn" type="button" class="owner-nav-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <span id="ownerNavText">Admin</span>
+        </button>
+
+        <button id="themeToggle" type="button" class="theme-btn" aria-label="Toggle theme" title="Toggle light/dark theme">
+          <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Owner Admin Workspace (Only visible after entering password) -->
+    <section id="ownerWorkspace" class="owner-workspace" aria-label="Owner Admin Workspace">
+      <div class="owner-top">
+        <div>
+          <strong style="font-size:1rem;">Admin Mode</strong>
+          <div style="font-size:0.76rem; color:var(--text-muted);">View notes, inspect visitor devices, rename users &amp; manage IP bans</div>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+          <div class="owner-tabs">
+            <button id="tabAdminNotes" type="button" class="owner-tab active">Notes</button>
+            <button id="tabAdminVisitors" type="button" class="owner-tab">Visitors &amp; IP Ban</button>
+          </div>
+          <button id="lockOwnerBtn" type="button" class="btn-secondary">Exit Admin</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: NOTES OVERVIEW -->
+      <div id="adminNotesPane">
+        <div class="stat-row">
+          <div class="stat-card">
+            <div id="adminTotalFolders" class="stat-num">0</div>
+            <div class="stat-label">Subject Folders</div>
+          </div>
+          <div class="stat-card">
+            <div id="adminTotalUnits" class="stat-num">0</div>
+            <div class="stat-label">Total Unit Links</div>
+          </div>
+          <div class="stat-card">
+            <div id="adminTotalNoteOpens" class="stat-num">0</div>
+            <div class="stat-label">Total Unit Opens</div>
+          </div>
+        </div>
+        <div class="owner-box">
+          <h3>All Subject Folders &amp; Direct Unit Links</h3>
+          <div id="adminNotesCatalog" class="log-list" style="max-height:320px;"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: VISITORS DATA, ADMIN RENAME & IP BAN -->
+      <div id="adminVisitorsPane" style="display:none;">
+        <div class="stat-row">
+          <div class="stat-card">
+            <div id="statUniqueUsers" class="stat-num">0</div>
+            <div class="stat-label">Verified Visitors</div>
+          </div>
+          <div class="stat-card">
+            <div id="statFolderClicks" class="stat-num">0</div>
+            <div class="stat-label">Folder Opens</div>
+          </div>
+          <div class="stat-card">
+            <div id="statBannedCount" class="stat-num">0</div>
+            <div class="stat-label">IP / Device Bans</div>
+          </div>
+        </div>
+
+        <div class="owner-grid">
+          <div class="owner-box">
+            <h3>Visitors (Admin Rename &amp; IP Ban)</h3>
+            <div id="visitorProfilesList" class="log-list"></div>
+          </div>
+
+          <div class="owner-box">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <h3>Activity &amp; Search Log</h3>
+              <button id="clearStatsBtn" type="button" class="btn-secondary" style="padding:0.28rem 0.6rem; font-size:0.72rem;">Clear Logs</button>
+            </div>
+            <div id="recentLogsList" class="log-list"></div>
+          </div>
+        </div>
+
+        <!-- Manual IP / User ID Ban Box -->
+        <div class="owner-box" style="margin-top:1rem;">
+          <h3>Manual IP / User ID Ban</h3>
+          <form id="manualBanForm" style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <input
+              id="manualBanTargetInput"
+              type="text"
+              class="field-input"
+              style="flex:1; min-width:200px; height:38px;"
+              placeholder="Enter IP address or User ID (e.g., User #4821)"
+              required
+            />
+            <button type="submit" class="btn-primary" style="background-color:#e11d48; height:38px;">Ban IP / ID</button>
+          </form>
+          <div id="bannedListChips" style="display:flex; flex-wrap:wrap; gap:0.4rem;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search Bar & Instant Unit Spotlight -->
+    <section class="search-section" aria-label="Search Notes">
+      <div class="search-box">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          id="searchInput"
+          class="search-input"
+          type="search"
+          placeholder="Search subject or unit (e.g. eco unit 1, unit 4, hindi)..."
+          autocomplete="off"
+          aria-label="Search subjects or units"
+        />
+        <span id="searchShortcut" class="search-shortcut">/</span>
+        <button id="clearSearchBtn" type="button" class="clear-btn">Clear</button>
+      </div>
+
+      <div id="spotlightBox" class="spotlight" style="display:none;">
+        <div class="spotlight-header">
+          <span>Direct Unit Matches</span>
+          <span id="spotlightCount">0 matches</span>
+        </div>
+        <div id="spotlightGrid" class="spotlight-grid"></div>
+      </div>
+    </section>
+
+    <!-- Page 1: Subject Folders View -->
+    <section id="foldersView">
+      <div class="section-head">
+        <h1 class="section-title">Subject Folders</h1>
+        <span id="foldersCountPill" class="count-pill">6 subjects</span>
+      </div>
+      <div id="foldersGrid" class="folders-grid"></div>
+      <div id="foldersEmpty" class="empty-state" style="display:none;">
+        No matching subject folders found. Try a different keyword.
+      </div>
+    </section>
+
+    <!-- Page 2: Selected Subject Units View -->
+    <section id="unitsView" class="units-page" style="display:none;">
+      <button id="backToFoldersBtn" type="button" class="back-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12" />
+          <polyline points="12 19 5 12 12 5" />
+        </svg>
+        All Folders
+      </button>
+
+      <div class="units-card">
+        <div class="section-head" style="margin-bottom:0.35rem;">
+          <h2 id="selectedSubjectTitle" class="section-title" style="font-size:1.3rem;">Subject Name</h2>
+          <span id="selectedSubjectCount" class="count-pill">0 units</span>
+        </div>
+        <p id="selectedSubjectDesc" class="folder-desc">Subject description</p>
+        <div id="unitsList" class="units-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toastMsg" class="toast-msg" role="status" aria-live="polite"></div>
+
+  <script>
+    // =========================================================================
+    // 1. SIMPLE FREE CLOUD SYNC (JSONBIN.IO), OWNER PASSWORD & FOLDERS DATA
+    // =========================================================================
+    // Easy 30-second setup (100% Free, No SDKs):
+    // 1. Click "Create a Bin" on https://jsonbin.io with {} and paste the Bin ID below:
+    const CLOUD_SYNC_CONFIG = {
+      binId: "6b1f746875de94618d58b3c5",
+      masterKey: "$2a$10$zOSVz9enLZYIPCzX8Z8g/Oo8omcvo5AZX6YhifCH7VcmBxYtUn/dy"
+    };
+
+    const OWNER_PASSWORD = "only ai talk";
+    const STORAGE_DEVICE_ID_KEY = "notes_device_uid_v1";
+    const STORAGE_VERIFIED_USER_KEY = "notes_verified_visitor_v1";
+    const STORAGE_BANS_KEY = "notes_ip_bans_v1";
+    const STORAGE_STATS_KEY = "notes_visitor_analytics_v3";
+
+    const FOLDERS = [
+      {
+        id: "financial-accounting",
+        title: "Financial Accounting",
+        description: "Double entry, journal, ledger, trial balance, financial statements & depreciation.",
+        notes: [
+          { title: "Financial Accounting Unit 1", url: "https://docs.google.com/document/d/1RZDj2niWSSucKoSqn2QTr3qzkW65rvBv_czUet0xGyU/view" },
+          { title: "Financial Accounting Unit 2", url: "https://docs.google.com/document/d/19dQ4ta77-pyW420J6SMn9HAgk58_c97W9_KnNbRlhxI/view" },
+          { title: "Financial Accounting Unit 4", url: "https://docs.google.com/document/d/1PFhO4ff3KjTG2_fESxqZfNDnJ7QYOdntGriMif1hHHk/view" },
+          { title: "Financial Accounting Unit 5", url: "https://docs.google.com/document/d/19S7hhxjvUm257HSX_pT4_5KRaM9DWJL8-qqahduZYyo/view" },
+          { title: "Financial Accounting Unit 6", url: "https://docs.google.com/document/d/12NB9Dwqa2Dnl0Yl10HGCyoIBCfxa5hy_d5pxnPepoVY/view" },
+          { title: "Financial Accounting Unit 7", url: "https://docs.google.com/document/d/1nahD9q2dC6WUuM8sh6DSHzy2NaO9iwArRNKo-kEskkk/view" },
+          { title: "Financial Accounting Unit 8", url: "https://docs.google.com/document/d/1zJNrnd0Ej3wNi4b3ZTVKK7S91M44Epy9uqvpoCQhxf8/view" }
+        ]
+      },
+      {
+        id: "business-economics",
+        title: "Business Economics",
+        description: "Micro & macro fundamentals, managerial economics, demand & market equilibrium.",
+        notes: [
+          { title: "Eco Unit 1", url: "https://docs.google.com/document/d/1ooCpaH8LzYjzLn2QHendvqnwAMN8SlItkqVa6KZM9AQ/view" },
+          { title: "Eco Unit 2", url: "https://docs.google.com/document/d/1rO-p-YArL7bL53SV9IsuSRvSpERcVkELckvORAiFJsA/view" },
+          { title: "Eco Unit 3", url: "https://docs.google.com/document/d/15Bjnxe4b-P4QoEgzgwPdef-rBYgAhp_rWsIlrvDz83k/view" },
+          { title: "Eco Unit 4", url: "https://docs.google.com/document/d/17VzDPGw1U3UYMWPB6fzc5KgnkZwvEk2DEXg7I_vSBZg/view" },
+          { title: "Eco Unit 5", url: "https://docs.google.com/document/d/1PMktqRdy27K_GORlIZG7-i0X23ekmkAn4qzlpd_gO8Q/view" }
+        ]
+      },
+      {
+        id: "business-communication",
+        title: "Business Communication",
+        description: "7 Cs of communication, oral/symbolic modes, modern channels & communication barriers.",
+        notes: [
+          { title: "Communication Unit 1", url: "https://docs.google.com/document/d/1XxEEGOg9eWGcEs9XGhtehMxI3tPnwuzf87mJIMizLK4/view" },
+          { title: "Communication Unit 2", url: "https://docs.google.com/document/d/1-2T_b0wHGgjUctxZuAiccraItWhVzJPBLAPLffs716A/view" }
+        ]
+      },
+      {
+        id: "ppm",
+        title: "PPM",
+        description: "Principles & Practice of Management: planning, organizing, staffing, directing & levels.",
+        notes: [
+          { title: "PPM Complete Notes", url: "https://docs.google.com/document/d/1hWJrJpeV2HraN4elOc-dIgzhzZ00gOCutY0RMCIEE_Q/view" }
+        ]
+      },
+      {
+        id: "personality-development",
+        title: "Personality Development",
+        description: "Characteristics of personality, self-confidence, leadership & human values.",
+        notes: [
+          { title: "PD Unit 1", url: "https://docs.google.com/document/d/1jJH_ZtJuji-j558yRKPCdAm-Ev0LJMPT7xeRgcZp0RM/view" }
+        ]
+      },
+      {
+        id: "hindi",
+        title: "Hindi",
+        description: "भारतीय ज्ञान परंपरा, काव्य एवं कथा साहित्य, गद्य साहित्य एवं हिन्दी व्याकरण (इकाई 1–5)।",
+        notes: [
+          { title: "Hindi Complete Notes (इकाई 1–5)", url: "https://docs.google.com/document/d/1lK5pffL79CzB44aI_MBcD9IgIIBLV8-41JZ8ISEcpKg/view" }
+        ]
+      },
+      {
+        id: "latest-drive-collection",
+        title: "Updated Notes Collection",
+        description: "Latest uploaded study notes & reference folder.",
+        notes: [
+          { title: "Updated Notes Collection (Folder)", url: "https://drive.google.com/drive/folders/1pQ3ITbstVbqO5y4X8eTzVlumBo-5pBQ6?usp=sharing" }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. SIMPLE REST CLOUD SYNC ENGINE (JSONBIN.IO + PUBLIC IP) & FALLBACK
+    // =========================================================================
+    let activeFolderId = null;
+    let isOwnerUnlocked = false;
+    let activeAdminTab = "notes";
+    let lastLoggedQuery = "";
+    let currentPublicIp = "Detecting...";
+    const isCloudEnabled = Boolean(CLOUD_SYNC_CONFIG.binId && CLOUD_SYNC_CONFIG.masterKey);
+
+    let cloudState = {
+      visitors: {},
+      bans: [],
+      logs: [],
+      folderClicks: {},
+      noteClicks: {}
+    };
+
+    function getJsonBinUrl() {
+      return `https://api.jsonbin.io/v3/b/${encodeURIComponent(CLOUD_SYNC_CONFIG.binId)}`;
+    }
+
+    async function pullCloudState() {
+      if (!isCloudEnabled) return;
+      try {
+        const res = await fetch(`${getJsonBinUrl()}/latest`, {
+          headers: {
+            "X-Master-Key": CLOUD_SYNC_CONFIG.masterKey,
+            "X-Bin-Meta": "false"
+          }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data === "object") {
+            cloudState = {
+              visitors: data.visitors && typeof data.visitors === "object" ? data.visitors : {},
+              bans: Array.isArray(data.bans) ? data.bans : [],
+              logs: Array.isArray(data.logs) ? data.logs : [],
+              folderClicks: data.folderClicks && typeof data.folderClicks === "object" ? data.folderClicks : {},
+              noteClicks: data.noteClicks && typeof data.noteClicks === "object" ? data.noteClicks : {}
+            };
+            syncAccessGate();
+            if (isOwnerUnlocked) renderOwnerWorkspace();
+          }
+        }
+      } catch (err) {
+        console.error("Cloud pull skipped:", err);
+      }
+    }
+
+    async function pushCloudState(mutatorFn) {
+      if (!isCloudEnabled) return;
+      try {
+        // Fetch latest snapshot first to prevent overwriting concurrent updates
+        await pullCloudState();
+        mutatorFn(cloudState);
+        await fetch(getJsonBinUrl(), {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Master-Key": CLOUD_SYNC_CONFIG.masterKey
+          },
+          body: JSON.stringify(cloudState)
+        });
+        syncAccessGate();
+        if (isOwnerUnlocked) renderOwnerWorkspace();
+      } catch (err) {
+        console.error("Cloud push failed:", err);
+      }
+    }
+
+    // Fetch visitor's public IP address over HTTPS for real IP banning
+    async function fetchPublicIp() {
+      try {
+        const res = await fetch("https://api.ipify.org?format=json");
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.ip) {
+            currentPublicIp = String(data.ip).trim();
+            syncAccessGate();
+          }
+        }
+      } catch (e) {
+        currentPublicIp = "Unknown IP";
+      }
+    }
+
+    function getOrCreateUserId() {
+      try {
+        let uid = localStorage.getItem(STORAGE_DEVICE_ID_KEY);
+        if (!uid) {
+          const rand = Math.floor(1000 + Math.random() * 9000);
+          uid = `User #${rand}`;
+          localStorage.setItem(STORAGE_DEVICE_ID_KEY, uid);
+        }
+        return uid;
+      } catch (e) {
+        return "User #1001";
+      }
+    }
+
+    function loadBans() {
+      if (isCloudEnabled) return cloudState.bans;
+      try {
+        const raw = localStorage.getItem(STORAGE_BANS_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveBans(list) {
+      try {
+        localStorage.setItem(STORAGE_BANS_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function isCurrentUserBanned() {
+      const uid = getOrCreateUserId().toLowerCase();
+      const ip = String(currentPublicIp || "").toLowerCase();
+      const bans = loadBans().map((b) => String(b).toLowerCase().trim());
+      return bans.includes(uid) || (ip && ip !== "detecting..." && ip !== "unknown ip" && bans.includes(ip));
+    }
+
+    function loadVerifiedVisitor() {
+      const uid = getOrCreateUserId();
+      if (isCloudEnabled && cloudState.visitors[uid] && cloudState.visitors[uid].name) {
+        return { userId: uid, name: cloudState.visitors[uid].name };
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_VERIFIED_USER_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed || !parsed.userId) return null;
+        const stats = loadStats();
+        if (stats.visitors[parsed.userId] && stats.visitors[parsed.userId].name) {
+          parsed.name = stats.visitors[parsed.userId].name;
+        }
+        return parsed;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveVerifiedVisitor(visitor) {
+      try {
+        localStorage.setItem(STORAGE_VERIFIED_USER_KEY, JSON.stringify(visitor));
+      } catch (e) {}
+    }
+
+    function detectDeviceInfo() {
+      const ua = navigator.userAgent || "";
+      let deviceType = "Desktop PC";
+      let osVersion = "Unknown OS";
+      let deviceModel = "Standard Device";
+      let browser = "Browser";
+
+      if (/Android/i.test(ua)) {
+        deviceType = /Mobile/i.test(ua) ? "Android Phone" : "Android Tablet";
+        const verMatch = ua.match(/Android\s+([0-9.]+)/i);
+        osVersion = verMatch ? `Android ${verMatch[1]}` : "Android";
+        const modelMatch = ua.match(/Android\s+[0-9.]+;\s*([^;)]+)/i);
+        if (modelMatch && modelMatch[1] && !/wv|Build/i.test(modelMatch[1])) {
+          deviceModel = modelMatch[1].replace(/Build\/.*$/i, "").trim();
+        }
+      } else if (/iPhone/i.test(ua)) {
+        deviceType = "iPhone";
+        const iosMatch = ua.match(/OS\s+([0-9_]+)/i);
+        osVersion = iosMatch ? `iOS ${iosMatch[1].replace(/_/g, ".")}` : "iOS";
+        deviceModel = "Apple iPhone";
+      } else if (/iPad/i.test(ua)) {
+        deviceType = "iPad";
+        const iosMatch = ua.match(/OS\s+([0-9_]+)/i);
+        osVersion = iosMatch ? `iPadOS ${iosMatch[1].replace(/_/g, ".")}` : "iPadOS";
+        deviceModel = "Apple iPad";
+      } else if (/Windows NT/i.test(ua)) {
+        deviceType = "Windows PC";
+        const winMatch = ua.match(/Windows NT\s+([0-9.]+)/i);
+        const map = { "10.0": "Windows 10/11", "6.3": "Windows 8.1", "6.1": "Windows 7" };
+        osVersion = winMatch && map[winMatch[1]] ? map[winMatch[1]] : "Windows";
+        deviceModel = "Windows Workstation";
+      } else if (/Mac OS X/i.test(ua)) {
+        deviceType = "Mac";
+        const macMatch = ua.match(/Mac OS X\s+([0-9_]+)/i);
+        osVersion = macMatch ? `macOS ${macMatch[1].replace(/_/g, ".")}` : "macOS";
+        deviceModel = "Apple Mac";
+      } else if (/Linux/i.test(ua)) {
+        deviceType = "Linux PC";
+        osVersion = "Linux";
+        deviceModel = "Linux System";
+      }
+
+      if (/Edg\//i.test(ua)) {
+        const m = ua.match(/Edg\/([0-9.]+)/);
+        browser = m ? `Edge ${m[1].split(".")[0]}` : "Edge";
+      } else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) {
+        const m = ua.match(/Chrome\/([0-9.]+)/);
+        browser = m ? `Chrome ${m[1].split(".")[0]}` : "Chrome";
+      } else if (/Firefox\//i.test(ua)) {
+        const m = ua.match(/Firefox\/([0-9.]+)/);
+        browser = m ? `Firefox ${m[1].split(".")[0]}` : "Firefox";
+      } else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) {
+        const m = ua.match(/Version\/([0-9.]+)/);
+        browser = m ? `Safari ${m[1].split(".")[0]}` : "Safari";
+      }
+
+      const screenRes = `${window.screen.width}×${window.screen.height}`;
+      return { deviceType, osVersion, deviceModel, browser, screenRes };
+    }
+
+    function loadStats() {
+      if (isCloudEnabled) {
+        return {
+          visitors: cloudState.visitors,
+          folderClicks: cloudState.folderClicks,
+          noteClicks: cloudState.noteClicks,
+          logs: cloudState.logs
+        };
+      }
+      try {
+        const raw = localStorage.getItem(STORAGE_STATS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.logs) && parsed.visitors) return parsed;
+        }
+      } catch (e) {}
+      return { visitors: {}, folderClicks: {}, noteClicks: {}, logs: [] };
+    }
+
+    function saveStats(stats) {
+      try {
+        localStorage.setItem(STORAGE_STATS_KEY, JSON.stringify(stats));
+      } catch (e) {}
+    }
+
+    async function recordVisitorActivity(visitor, actionType, label) {
+      if (!visitor) return;
+      const device = detectDeviceInfo();
+      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      if (isCloudEnabled) {
+        await pushCloudState((state) => {
+          if (!state.visitors[visitor.userId]) {
+            state.visitors[visitor.userId] = {
+              userId: visitor.userId,
+              name: visitor.name,
+              ip: currentPublicIp,
+              visits: 0,
+              lastSeen: now,
+              device
+            };
+          }
+          if (actionType === "ENTER") {
+            state.visitors[visitor.userId].name = visitor.name;
+            state.visitors[visitor.userId].visits = (state.visitors[visitor.userId].visits || 0) + 1;
+          } else if (actionType === "FOLDER") {
+            state.folderClicks[label] = (state.folderClicks[label] || 0) + 1;
+          } else if (actionType === "NOTE") {
+            state.noteClicks[label] = (state.noteClicks[label] || 0) + 1;
+          }
+
+          state.visitors[visitor.userId].ip = currentPublicIp;
+          state.visitors[visitor.userId].lastSeen = now;
+          state.visitors[visitor.userId].device = device;
+
+          const latestName = state.visitors[visitor.userId].name || visitor.name;
+          state.logs.unshift({
+            userId: visitor.userId,
+            userName: latestName,
+            ip: currentPublicIp,
+            type: actionType,
+            label,
+            deviceSummary: `${device.deviceType} (${device.osVersion}) • IP: ${currentPublicIp}`,
+            time: now
+          });
+          if (state.logs.length > 60) state.logs.length = 60;
+        });
+        return;
+      }
+
+      // Local fallback when CLOUD_SYNC_CONFIG is empty
+      const stats = loadStats();
+      if (!stats.visitors[visitor.userId]) {
+        stats.visitors[visitor.userId] = {
+          userId: visitor.userId,
+          name: visitor.name,
+          ip: currentPublicIp,
+          visits: 0,
+          lastSeen: now,
+          device
+        };
+      }
+      if (actionType === "ENTER") {
+        stats.visitors[visitor.userId].name = visitor.name;
+        stats.visitors[visitor.userId].visits += 1;
+      } else if (actionType === "FOLDER") {
+        stats.folderClicks[label] = (stats.folderClicks[label] || 0) + 1;
+      } else if (actionType === "NOTE") {
+        stats.noteClicks[label] = (stats.noteClicks[label] || 0) + 1;
+      }
+
+      stats.visitors[visitor.userId].ip = currentPublicIp;
+      stats.visitors[visitor.userId].lastSeen = now;
+      stats.visitors[visitor.userId].device = device;
+
+      const currentAdminName = stats.visitors[visitor.userId].name || visitor.name;
+      stats.logs.unshift({
+        userId: visitor.userId,
+        userName: currentAdminName,
+        ip: currentPublicIp,
+        type: actionType,
+        label,
+        deviceSummary: `${device.deviceType} (${device.osVersion}) • IP: ${currentPublicIp}`,
+        time: now
+      });
+      if (stats.logs.length > 60) stats.logs.length = 60;
+
+      saveStats(stats);
+      if (isOwnerUnlocked) renderOwnerWorkspace();
+    }
+    // Smart low-usage cloud sync: checks once on page load for visitors,
+    // and only polls every 15s while Admin Mode is actively open.
+    function startCloudListeners() {
+      if (!isCloudEnabled) return;
+      pullCloudState();
+      setInterval(() => {
+        if (!document.hidden && isOwnerUnlocked) {
+          pullCloudState();
+        }
+      }, 15000);
+    }
+
+    function isSafeDriveUrl(url) {
+      try {
+        const parsed = new URL(url);
+        return (
+          parsed.protocol === "https:" &&
+          (parsed.hostname === "drive.google.com" || parsed.hostname === "docs.google.com")
+        );
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function normalizeText(text) {
+      return String(text || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\u0900-\u097f]+/g, " ")
+        .trim();
+    }
+
+    function matchesQuery(haystack, query) {
+      const cleanQuery = normalizeText(query);
+      if (!cleanQuery) return true;
+      const cleanHaystack = normalizeText(haystack);
+      const compactHaystack = cleanHaystack.replace(/\s+/g, "");
+      const tokens = cleanQuery.split(/\s+/).filter(Boolean);
+      return tokens.every(
+        (token) => cleanHaystack.includes(token) || compactHaystack.includes(token)
+      );
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // =========================================================================
+    // 3. DOM REFERENCES & TOAST
+    // =========================================================================
+    const entryGate = document.getElementById("entryGate");
+    const entryFormCard = document.getElementById("entryFormCard");
+    const bannedCard = document.getElementById("bannedCard");
+    const enterNameForm = document.getElementById("enterNameForm");
+    const visitorRealNameInput = document.getElementById("visitorRealNameInput");
+    const entryErrorMsg = document.getElementById("entryErrorMsg");
+    const gateDeviceIdLabel = document.getElementById("gateDeviceIdLabel");
+    const bannedDeviceIdText = document.getElementById("bannedDeviceIdText");
+
+    const activeUserChip = document.getElementById("activeUserChip");
+    const activeUserIdLabel = document.getElementById("activeUserIdLabel");
+
+    const ownerModal = document.getElementById("ownerModal");
+    const ownerPasswordForm = document.getElementById("ownerPasswordForm");
+    const ownerPasswordInput = document.getElementById("ownerPasswordInput");
+    const ownerPasswordError = document.getElementById("ownerPasswordError");
+    const ownerNavBtn = document.getElementById("ownerNavBtn");
+    const ownerNavText = document.getElementById("ownerNavText");
+    const ownerWorkspace = document.getElementById("ownerWorkspace");
+
+    const tabAdminNotes = document.getElementById("tabAdminNotes");
+    const tabAdminVisitors = document.getElementById("tabAdminVisitors");
+    const adminNotesPane = document.getElementById("adminNotesPane");
+    const adminVisitorsPane = document.getElementById("adminVisitorsPane");
+
+    const searchInput = document.getElementById("searchInput");
+    const searchShortcut = document.getElementById("searchShortcut");
+    const clearSearchBtn = document.getElementById("clearSearchBtn");
+    const spotlightBox = document.getElementById("spotlightBox");
+    const spotlightCount = document.getElementById("spotlightCount");
+    const spotlightGrid = document.getElementById("spotlightGrid");
+
+    const foldersView = document.getElementById("foldersView");
+    const foldersGrid = document.getElementById("foldersGrid");
+    const foldersCountPill = document.getElementById("foldersCountPill");
+    const foldersEmpty = document.getElementById("foldersEmpty");
+
+    const unitsView = document.getElementById("unitsView");
+    const backToFoldersBtn = document.getElementById("backToFoldersBtn");
+    const selectedSubjectTitle = document.getElementById("selectedSubjectTitle");
+    const selectedSubjectCount = document.getElementById("selectedSubjectCount");
+    const selectedSubjectDesc = document.getElementById("selectedSubjectDesc");
+    const unitsList = document.getElementById("unitsList");
+    const toastMsg = document.getElementById("toastMsg");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastMsg.textContent = msg;
+      toastMsg.classList.add("visible");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastMsg.classList.remove("visible"), 2600);
+    }
+
+    // =========================================================================
+    // 4. ENTER NAME GATE & IP BAN ENFORCEMENT
+    // =========================================================================
+    function syncAccessGate() {
+      const uid = getOrCreateUserId();
+      gateDeviceIdLabel.textContent = `ID: ${uid} • IP: ${currentPublicIp}`;
+      bannedDeviceIdText.textContent = `${uid} / IP: ${currentPublicIp}`;
+
+      // User side shows ONLY User ID (never name)
+      activeUserChip.style.display = "inline-flex";
+      activeUserIdLabel.textContent = uid;
+
+      if (isOwnerUnlocked) {
+        entryGate.classList.remove("open");
+        return;
+      }
+
+      if (isCurrentUserBanned()) {
+        entryFormCard.style.display = "none";
+        bannedCard.style.display = "flex";
+        entryGate.classList.add("open");
+        return;
+      }
+
+      const verified = loadVerifiedVisitor();
+      if (verified && verified.name) {
+        entryGate.classList.remove("open");
+      } else {
+        entryFormCard.style.display = "flex";
+        bannedCard.style.display = "none";
+        entryGate.classList.add("open");
+      }
+    }
+
+    enterNameForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rawName = visitorRealNameInput.value.trim();
+      if (rawName.length < 2 || !/[a-zA-Z\u0900-\u097f]/.test(rawName)) {
+        entryErrorMsg.textContent = "Please enter your valid real name to continue.";
+        entryErrorMsg.classList.add("visible");
+        return;
+      }
+
+      entryErrorMsg.classList.remove("visible");
+      const uid = getOrCreateUserId();
+      const visitor = { userId: uid, name: rawName };
+      saveVerifiedVisitor(visitor);
+      visitorRealNameInput.value = "";
+      await recordVisitorActivity(visitor, "ENTER", "Verified name & entered site");
+      syncAccessGate();
+      showToast(`Verified as ${uid}`);
+    });
+
+    // =========================================================================
+    // 5. OWNER ADMIN MODE (PASSWORD ONLY) — NOTES, RENAME & IP BAN
+    // =========================================================================
+    function openOwnerModal() {
+      ownerPasswordInput.value = "";
+      ownerPasswordError.classList.remove("visible");
+      ownerModal.classList.add("open");
+      setTimeout(() => ownerPasswordInput.focus(), 50);
+    }
+
+    function closeOwnerModal() {
+      ownerModal.classList.remove("open");
+    }
+
+    ownerNavBtn.addEventListener("click", () => {
+      if (isOwnerUnlocked) {
+        ownerWorkspace.classList.toggle("open");
+      } else {
+        openOwnerModal();
+      }
+    });
+
+    document.getElementById("gateOwnerLoginBtn").addEventListener("click", openOwnerModal);
+    document.getElementById("bannedOwnerBtn").addEventListener("click", openOwnerModal);
+    document.getElementById("closeOwnerModalBtn").addEventListener("click", closeOwnerModal);
+    document.getElementById("cancelOwnerModalBtn").addEventListener("click", closeOwnerModal);
+
+    ownerPasswordForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (ownerPasswordInput.value === OWNER_PASSWORD) {
+        isOwnerUnlocked = true;
+        closeOwnerModal();
+        ownerNavBtn.classList.add("unlocked");
+        ownerNavText.textContent = "Admin Active";
+        ownerWorkspace.classList.add("open");
+        syncAccessGate();
+        renderOwnerWorkspace();
+        showToast("Admin Mode started.");
+      } else {
+        ownerPasswordError.classList.add("visible");
+      }
+    });
+
+    document.getElementById("lockOwnerBtn").addEventListener("click", () => {
+      isOwnerUnlocked = false;
+      ownerNavBtn.classList.remove("unlocked");
+      ownerNavText.textContent = "Admin";
+      ownerWorkspace.classList.remove("open");
+      syncAccessGate();
+      showToast("Admin Mode exited.");
+    });
+
+    function switchAdminTab(tab) {
+      activeAdminTab = tab;
+      tabAdminNotes.classList.toggle("active", tab === "notes");
+      tabAdminVisitors.classList.toggle("active", tab === "visitors");
+      adminNotesPane.style.display = tab === "notes" ? "block" : "none";
+      adminVisitorsPane.style.display = tab === "visitors" ? "block" : "none";
+      renderOwnerWorkspace();
+    }
+
+    tabAdminNotes.addEventListener("click", () => switchAdminTab("notes"));
+    tabAdminVisitors.addEventListener("click", () => switchAdminTab("visitors"));
+
+    document.getElementById("clearStatsBtn").addEventListener("click", async () => {
+      if (isCloudEnabled) {
+        await pushCloudState((state) => {
+          state.logs = [];
+          state.folderClicks = {};
+          state.noteClicks = {};
+        });
+        showToast("Cloud visitor logs cleared.");
+        return;
+      }
+      saveStats({ visitors: {}, folderClicks: {}, noteClicks: {}, logs: [] });
+      renderOwnerWorkspace();
+      showToast("Visitor logs cleared.");
+    });
+
+    document.getElementById("manualBanForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const target = document.getElementById("manualBanTargetInput").value.trim();
+      if (!target) return;
+      await setBanState(target, true);
+      document.getElementById("manualBanTargetInput").value = "";
+    });
+
+    async function setBanState(targetId, shouldBan) {
+      const cleanId = String(targetId || "").trim();
+      if (!cleanId) return;
+
+      if (isCloudEnabled) {
+        await pushCloudState((state) => {
+          const exists = state.bans.some((b) => String(b).toLowerCase() === cleanId.toLowerCase());
+          if (shouldBan && !exists) {
+            state.bans.push(cleanId);
+          } else if (!shouldBan) {
+            state.bans = state.bans.filter((b) => String(b).toLowerCase() !== cleanId.toLowerCase());
+          }
+        });
+        showToast(shouldBan ? `Cloud IP/ID Banned: ${cleanId}` : `Unbanned: ${cleanId}`);
+        return;
+      }
+
+      const bans = loadBans();
+      const exists = bans.some((b) => b.toLowerCase() === cleanId.toLowerCase());
+      const updated = shouldBan
+        ? exists ? bans : [...bans, cleanId]
+        : bans.filter((b) => b.toLowerCase() !== cleanId.toLowerCase());
+      saveBans(updated);
+      renderOwnerWorkspace();
+      showToast(shouldBan ? `IP/ID Banned ${cleanId}.` : `Unbanned ${cleanId}.`);
+    }
+
+    function renderOwnerWorkspace() {
+      const stats = loadStats();
+      const bans = loadBans();
+
+      // --- Tab 1: Notes Overview ---
+      const totalUnits = FOLDERS.reduce((sum, f) => sum + f.notes.length, 0);
+      const totalNoteOpens = Object.values(stats.noteClicks).reduce((a, b) => a + b, 0);
+      document.getElementById("adminTotalFolders").textContent = String(FOLDERS.length);
+      document.getElementById("adminTotalUnits").textContent = String(totalUnits);
+      document.getElementById("adminTotalNoteOpens").textContent = String(totalNoteOpens);
+
+      const adminNotesCatalog = document.getElementById("adminNotesCatalog");
+      adminNotesCatalog.innerHTML = "";
+      FOLDERS.forEach((folder) => {
+        folder.notes.forEach((note) => {
+          const opens = stats.noteClicks[note.title] || 0;
+          const row = document.createElement("div");
+          row.className = "log-item";
+          row.innerHTML = `
+            <div style="min-width:0;">
+              <span class="log-tag">${escapeHtml(folder.title)}</span>
+              <strong style="margin-left:0.4rem;">${escapeHtml(note.title)}</strong>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
+              <span style="font-size:0.72rem; color:var(--text-muted);">${opens} opens</span>
+              ${
+                isSafeDriveUrl(note.url)
+                  ? `<a href="${escapeHtml(note.url)}" target="_blank" rel="noopener noreferrer" class="open-btn" style="padding:0.3rem 0.65rem; font-size:0.72rem;">Open</a>`
+                  : ""
+              }
+            </div>
+          `;
+          adminNotesCatalog.appendChild(row);
+        });
+      });
+
+      // --- Tab 2: Visitors Data, Admin Rename & IP Ban ---
+      const visitorEntries = Object.values(stats.visitors);
+      const totalFolderOpens = Object.values(stats.folderClicks).reduce((a, b) => a + b, 0);
+      document.getElementById("statUniqueUsers").textContent = String(visitorEntries.length);
+      document.getElementById("statFolderClicks").textContent = String(totalFolderOpens);
+      document.getElementById("statBannedCount").textContent = String(bans.length);
+
+      const visitorProfilesList = document.getElementById("visitorProfilesList");
+      visitorProfilesList.innerHTML = "";
+      if (visitorEntries.length === 0) {
+        visitorProfilesList.innerHTML = `<div style="font-size:0.78rem; color:var(--text-muted);">No visitors recorded yet.</div>`;
+      } else {
+        visitorEntries.forEach((v) => {
+          const d = v.device || {};
+          const ipBanActive = v.ip && v.ip !== "Detecting..." && v.ip !== "Unknown IP" && bans.some((b) => b.toLowerCase() === String(v.ip).toLowerCase());
+          const idBanActive = bans.some((b) => b.toLowerCase() === v.userId.toLowerCase());
+          const banned = ipBanActive || idBanActive;
+          const banTarget = v.ip && v.ip !== "Detecting..." && v.ip !== "Unknown IP" ? v.ip : v.userId;
+
+          const card = document.createElement("div");
+          card.className = "visitor-profile-card";
+          card.innerHTML = `
+            <div class="visitor-profile-top">
+              <div>
+                <strong>${escapeHtml(v.name)}</strong>
+                <span class="device-pill" style="margin-left:0.35rem;">${escapeHtml(v.userId)}</span>
+                ${v.ip ? `<span class="device-pill" style="margin-left:0.25rem;">IP: ${escapeHtml(v.ip)}</span>` : ""}
+                ${banned ? `<span class="log-tag" style="background:#ffe4e6; color:#be123c; margin-left:0.25rem;">IP Banned</span>` : ""}
+              </div>
+              <div style="display:flex; gap:0.35rem;">
+                <button type="button" data-rename-uid="${escapeHtml(v.userId)}" class="btn-secondary" style="padding:0.25rem 0.55rem; font-size:0.7rem;">
+                  Rename
+                </button>
+                <button type="button" data-ban-target="${escapeHtml(banTarget)}" data-ban-uid="${escapeHtml(v.userId)}" data-is-banned="${banned ? "1" : "0"}" class="unit-delete-btn" style="padding:0.25rem 0.55rem; font-size:0.7rem;">
+                  ${banned ? "Unban" : "IP Ban"}
+                </button>
+              </div>
+            </div>
+            <div class="visitor-profile-meta">
+              Device: <strong>${escapeHtml(d.deviceType)}</strong> (${escapeHtml(d.deviceModel)}) • OS: <strong>${escapeHtml(d.osVersion)}</strong> • ${escapeHtml(d.browser)} • Screen: ${escapeHtml(d.screenRes)} • Last seen ${escapeHtml(v.lastSeen)}
+            </div>
+            <div data-rename-box="${escapeHtml(v.userId)}" style="display:none; gap:0.4rem; margin-top:0.3rem;">
+              <input type="text" class="field-input" style="height:34px; font-size:0.78rem;" value="${escapeHtml(v.name)}" placeholder="New name (Admin only)" />
+              <button type="button" data-save-rename="${escapeHtml(v.userId)}" class="btn-primary" style="padding:0.3rem 0.7rem; font-size:0.74rem;">Save</button>
+            </div>
+          `;
+          visitorProfilesList.appendChild(card);
+        });
+      }
+
+      // Admin-only inline rename listeners
+      visitorProfilesList.querySelectorAll("[data-rename-uid]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const uid = btn.getAttribute("data-rename-uid");
+          const box = visitorProfilesList.querySelector(`[data-rename-box="${CSS.escape(uid)}"]`);
+          if (box) box.style.display = box.style.display === "flex" ? "none" : "flex";
+        });
+      });
+
+      visitorProfilesList.querySelectorAll("[data-save-rename]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const uid = btn.getAttribute("data-save-rename");
+          const box = visitorProfilesList.querySelector(`[data-rename-box="${CSS.escape(uid)}"]`);
+          const input = box ? box.querySelector("input") : null;
+          const nextName = input ? input.value.trim() : "";
+          if (!nextName) return;
+
+          if (isCloudEnabled) {
+            await pushCloudState((state) => {
+              if (state.visitors[uid]) {
+                state.visitors[uid].name = nextName;
+              }
+              state.logs.forEach((l) => {
+                if (l.userId === uid) l.userName = nextName;
+              });
+            });
+            showToast(`Cloud name updated for ${uid}.`);
+            return;
+          }
+
+          const currentStats = loadStats();
+          if (currentStats.visitors[uid]) {
+            currentStats.visitors[uid].name = nextName;
+            currentStats.logs.forEach((l) => {
+              if (l.userId === uid) l.userName = nextName;
+            });
+            saveStats(currentStats);
+          }
+
+          if (uid === getOrCreateUserId()) {
+            saveVerifiedVisitor({ userId: uid, name: nextName });
+          }
+
+          renderOwnerWorkspace();
+          showToast(`Admin updated name for ${uid}.`);
+        });
+      });
+
+      visitorProfilesList.querySelectorAll("[data-ban-target]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const isBanned = btn.getAttribute("data-is-banned") === "1";
+          const target = btn.getAttribute("data-ban-target");
+          const uid = btn.getAttribute("data-ban-uid");
+          if (isBanned) {
+            await setBanState(target, false);
+            if (uid && uid !== target) await setBanState(uid, false);
+          } else {
+            await setBanState(target, true);
+          }
+        });
+      });
+
+      const recentLogsList = document.getElementById("recentLogsList");
+      recentLogsList.innerHTML = "";
+      if (stats.logs.length === 0) {
+        recentLogsList.innerHTML = `<div style="font-size:0.78rem; color:var(--text-muted);">No activity recorded yet.</div>`;
+      } else {
+        stats.logs.forEach((log) => {
+          const item = document.createElement("div");
+          item.className = "log-item";
+          item.innerHTML = `
+            <div style="min-width:0;">
+              <span class="log-tag">${escapeHtml(log.type)}</span>
+              <strong style="margin-left:0.35rem;">${escapeHtml(log.userName)}</strong>
+              <span style="color:var(--text-muted);">(${escapeHtml(log.userId)})</span>:
+              <span>${escapeHtml(log.label)}</span>
+              <div style="font-size:0.7rem; color:var(--text-muted); margin-top:0.15rem;">${escapeHtml(log.deviceSummary)}</div>
+            </div>
+            <span style="font-size:0.7rem; color:var(--text-muted); flex-shrink:0;">${escapeHtml(log.time)}</span>
+          `;
+          recentLogsList.appendChild(item);
+        });
+      }
+
+      const bannedListChips = document.getElementById("bannedListChips");
+      bannedListChips.innerHTML = "";
+      bans.forEach((banTarget) => {
+        const chip = document.createElement("span");
+        chip.className = "log-tag";
+        chip.style.cssText = "background:#ffe4e6; color:#be123c; display:inline-flex; align-items:center; gap:0.35rem;";
+        chip.innerHTML = `${escapeHtml(banTarget)} <button type="button" data-unban-chip="${escapeHtml(banTarget)}" style="border:none; background:none; color:#be123c; font-weight:800; cursor:pointer;">✕</button>`;
+        bannedListChips.appendChild(chip);
+      });
+      bannedListChips.querySelectorAll("[data-unban-chip]").forEach((btn) => {
+        btn.addEventListener("click", () => setBanState(btn.getAttribute("data-unban-chip"), false));
+      });
+    }
+
+    // =========================================================================
+    // 6. THEME, SEARCH & TWO-PAGE NAVIGATION
+    // =========================================================================
+    const themeToggle = document.getElementById("themeToggle");
+    const themeIcon = document.getElementById("themeIcon");
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      try {
+        localStorage.setItem("notes_dir_theme", theme);
+      } catch (e) {}
+      themeIcon.innerHTML =
+        theme === "dark"
+          ? '<circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>'
+          : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>';
+    }
+
+    (function initTheme() {
+      let saved = null;
+      try {
+        saved = localStorage.getItem("notes_dir_theme");
+      } catch (e) {}
+      if (saved === "dark" || saved === "light") {
+        applyTheme(saved);
+      } else {
+        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        applyTheme(prefersDark ? "dark" : "light");
+      }
+    })();
+
+    themeToggle.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme");
+      applyTheme(current === "dark" ? "light" : "dark");
+    });
+
+    function renderSpotlight(query) {
+      if (!query.trim()) {
+        spotlightBox.style.display = "none";
+        return;
+      }
+
+      const matches = [];
+      FOLDERS.forEach((folder) => {
+        folder.notes.forEach((note) => {
+          if (matchesQuery(`${folder.title} ${note.title}`, query)) {
+            matches.push({ folderTitle: folder.title, note });
+          }
+        });
+      });
+
+      spotlightBox.style.display = "block";
+      spotlightCount.textContent = `${matches.length} ${matches.length === 1 ? "match" : "matches"}`;
+      spotlightGrid.innerHTML = "";
+
+      if (matches.length === 0) {
+        spotlightGrid.innerHTML = `<div style="font-size:0.82rem; color:var(--text-muted);">No matching units found.</div>`;
+        return;
+      }
+
+      matches.forEach(({ folderTitle, note }) => {
+        const item = document.createElement("div");
+        item.className = "spot-item";
+        const safeUrl = isSafeDriveUrl(note.url) ? escapeHtml(note.url) : "#";
+        item.innerHTML = `
+          <div class="spot-meta">
+            <span class="spot-subject">${escapeHtml(folderTitle)}</span>
+            <span class="spot-title">${escapeHtml(note.title)}</span>
+          </div>
+          <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="open-btn">Open</a>
+        `;
+        item.querySelector("a").addEventListener("click", () => {
+          recordVisitorActivity(loadVerifiedVisitor(), "NOTE", `${folderTitle} → ${note.title}`);
+        });
+        spotlightGrid.appendChild(item);
+      });
+    }
+
+    function renderFoldersGrid(query) {
+      const filtered = FOLDERS.filter((folder) => {
+        const combined = `${folder.title} ${folder.description} ${folder.notes.map((n) => n.title).join(" ")}`;
+        return matchesQuery(combined, query);
+      });
+
+      foldersCountPill.textContent = `${filtered.length} ${filtered.length === 1 ? "subject" : "subjects"}`;
+      foldersGrid.innerHTML = "";
+
+      if (filtered.length === 0) {
+        foldersEmpty.style.display = "block";
+        return;
+      }
+      foldersEmpty.style.display = "none";
+
+      filtered.forEach((folder, idx) => {
+        const card = document.createElement("article");
+        card.className = "folder-card";
+        card.style.animationDelay = `${idx * 45}ms`;
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+
+        card.innerHTML = `
+          <div>
+            <div class="folder-card-top">
+              <div class="folder-icon-wrap" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                </svg>
+              </div>
+              <span class="count-pill">${folder.notes.length} ${folder.notes.length === 1 ? "unit" : "units"}</span>
+            </div>
+            <h2 class="folder-name" style="margin-top:0.85rem;">${escapeHtml(folder.title)}</h2>
+            <p class="folder-desc">${escapeHtml(folder.description)}</p>
+          </div>
+          <div class="folder-footer">
+            <span>View Units</span>
+            <span>→</span>
+          </div>
+        `;
+
+        const openFolder = () => {
+          activeFolderId = folder.id;
+          recordVisitorActivity(loadVerifiedVisitor(), "FOLDER", folder.title);
+          renderView();
+        };
+
+        card.addEventListener("click", openFolder);
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openFolder();
+          }
+        });
+
+        foldersGrid.appendChild(card);
+      });
+    }
+
+    function renderUnitsPage(folder, query) {
+      selectedSubjectTitle.textContent = folder.title;
+      selectedSubjectDesc.textContent = folder.description;
+
+      const filteredNotes = folder.notes.filter((note) =>
+        matchesQuery(`${folder.title} ${note.title}`, query)
+      );
+      selectedSubjectCount.textContent = `${filteredNotes.length} ${filteredNotes.length === 1 ? "unit" : "units"}`;
+      unitsList.innerHTML = "";
+
+      if (filteredNotes.length === 0) {
+        unitsList.innerHTML = `<div class="empty-state">No matching units in ${escapeHtml(folder.title)}.</div>`;
+        return;
+      }
+
+      filteredNotes.forEach((note, idx) => {
+        const row = document.createElement("div");
+        row.className = "unit-row";
+        const safeUrl = isSafeDriveUrl(note.url) ? escapeHtml(note.url) : "#";
+        row.innerHTML = `
+          <div class="unit-info">
+            <span class="unit-num">${idx + 1}</span>
+            <span class="unit-title">${escapeHtml(note.title)}</span>
+          </div>
+          <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="open-btn">
+            Open
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+              <polyline points="15 3 21 3 21 9" />
+              <line x1="10" y1="14" x2="21" y2="3" />
+            </svg>
+          </a>
+        `;
+        row.querySelector("a").addEventListener("click", () => {
+          recordVisitorActivity(loadVerifiedVisitor(), "NOTE", `${folder.title} → ${note.title}`);
+        });
+        unitsList.appendChild(row);
+      });
+    }
+
+    function renderView() {
+      const query = searchInput.value;
+      const hasQuery = Boolean(query.trim());
+
+      searchShortcut.style.display = hasQuery ? "none" : "inline-block";
+      clearSearchBtn.classList.toggle("visible", hasQuery);
+      renderSpotlight(query);
+
+      if (activeFolderId) {
+        const folder = FOLDERS.find((f) => f.id === activeFolderId);
+        if (folder) {
+          foldersView.style.display = "none";
+          unitsView.style.display = "block";
+          renderUnitsPage(folder, query);
+          return;
+        }
+        activeFolderId = null;
+      }
+
+      unitsView.style.display = "none";
+      foldersView.style.display = "block";
+      renderFoldersGrid(query);
+    }
+
+    searchInput.addEventListener("input", () => {
+      renderView();
+      const q = searchInput.value.trim();
+      if (q.length >= 2 && q !== lastLoggedQuery) {
+        lastLoggedQuery = q;
+        recordVisitorActivity(loadVerifiedVisitor(), "SEARCH", q);
+      }
+    });
+
+    clearSearchBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      lastLoggedQuery = "";
+      renderView();
+      searchInput.focus();
+    });
+
+    backToFoldersBtn.addEventListener("click", () => {
+      activeFolderId = null;
+      renderView();
+    });
+
+    const brandHomeBtn = document.getElementById("brandHomeBtn");
+    brandHomeBtn.addEventListener("click", () => {
+      activeFolderId = null;
+      renderView();
+    });
+    brandHomeBtn.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        activeFolderId = null;
+        renderView();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && document.activeElement !== searchInput && !entryGate.classList.contains("open") && !ownerModal.classList.contains("open")) {
+        e.preventDefault();
+        searchInput.focus();
+      } else if (e.key === "Escape") {
+        if (ownerModal.classList.contains("open")) {
+          closeOwnerModal();
+        } else if (activeFolderId) {
+          activeFolderId = null;
+          renderView();
+        }
+      }
+    });
+
+    // =========================================================================
+    // 7. INITIALIZE
+    // =========================================================================
+    fetchPublicIp();
+    startCloudListeners();
+    syncAccessGate();
+    renderView();
+  </script>
+</body>
+</html>
